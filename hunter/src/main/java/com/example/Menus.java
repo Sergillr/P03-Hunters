@@ -50,6 +50,13 @@ public final class Menus {
     /** Opció del menú principal que tanca l'aplicació. */
     public static final int MAIN_EXIT_OPTION = 6;
 
+    private static final int STATS_WIDTH = 90;
+
+    private static UnlockResult pinBreakerResult;
+    private static UnlockResult alphanumericHunterResult;
+    private static UnlockResult dictionaryAttackResult;
+    private static UnlockResult finalBossResult;
+
     private Menus() {
         throw new UnsupportedOperationException("Utility class");
     }
@@ -67,15 +74,21 @@ public final class Menus {
      * Executa la missió 1: cerca el PIN de quatre dígits del PDF corresponent.
      */
     public static void runPinBreaker() {
-        runMission("MISSIÓ 1 - PIN BREAKER", PIN_BREAKER_PDF, PinBreaker::breakPin);
+        UnlockResult result = runMission("MISSIÓ 1 - PIN BREAKER", PIN_BREAKER_PDF, PinBreaker::breakPin);
+        if (result != null) {
+            pinBreakerResult = result;
+        }
     }
 
     /**
      * Executa la missió 2: cerca la contrasenya alfanumèrica del PDF corresponent.
      */
     public static void runAlphanumericHunter() {
-        runMission("MISSIÓ 2 - ALPHANUMERIC HUNTER", ALPHANUMERIC_PDF,
+        UnlockResult result = runMission("MISSIÓ 2 - ALPHANUMERIC HUNTER", ALPHANUMERIC_PDF,
                 AlphanumericHunter::breakAlphanumeric);
+        if (result != null) {
+            alphanumericHunterResult = result;
+        }
     }
 
     /**
@@ -83,8 +96,11 @@ public final class Menus {
      */
     public static void runDictionaryAttack() {
         Path dictionary = ProjectPaths.resolve(DICTIONARY_FILE);
-        runMission("MISSIÓ 3 - DICTIONARY ATTACK", DICTIONARY_PDF,
+        UnlockResult result = runMission("MISSIÓ 3 - DICTIONARY ATTACK", DICTIONARY_PDF,
                 path -> DictionaryAttack.breakDictionary(path, dictionary));
+        if (result != null) {
+            dictionaryAttackResult = result;
+        }
     }
 
     /**
@@ -93,17 +109,93 @@ public final class Menus {
      */
     public static void runFinalBoss() {
         Path dictionary = ProjectPaths.resolve(DICTIONARY_FILE);
-        runMission("MISSIÓ 4 - FINAL BOSS", FINAL_BOSS_PDF,
+        UnlockResult result = runMission("MISSIÓ 4 - FINAL BOSS", FINAL_BOSS_PDF,
                 path -> FinalBoss.breakFinalBoss(path, dictionary));
+        if (result != null) {
+            finalBossResult = result;
+        }
     }
 
-    private static void runMission(String title, String path, Function<String, UnlockResult> search) {
+    /**
+     * Mostra les estadístiques de les missions executades durant la sessió.
+     */
+    public static void runStatistics() {
+        Console.clean();
+        showHeader("ESTADÍSTIQUES");
+
+        printSection("RESULTATS PER MISSIÓ");
+        printStatsHeader();
+        printMissionStats("MISSIÓ 1 - PIN BREAKER", pinBreakerResult);
+        printMissionStats("MISSIÓ 2 - ALPHANUMERIC HUNTER", alphanumericHunterResult);
+        printMissionStats("MISSIÓ 3 - DICTIONARY ATTACK", dictionaryAttackResult);
+        printMissionStats("MISSIÓ 4 - FINAL BOSS", finalBossResult);
+
+        printSummary();
+
+        Menu.pause();
+    }
+
+    private static void printStatsHeader() {
+        System.out.printf("  %-32s %-14s %10s %12s %16s%n",
+                "Missió", "Contrasenya", "Intents", "Temps", "Velocitat");
+        System.out.println("  " + "-".repeat(STATS_WIDTH));
+    }
+
+    private static void printMissionStats(String mission, UnlockResult result) {
+        if (result == null) {
+            System.out.printf("  %-32s %-14s %10s %12s %16s%n",
+                    mission, "-", "-", "-", "Pendent");
+            return;
+        }
+
+        System.out.printf("  %-32s %-14s %,10d %9.3f s %9.0f int/s%n",
+                mission, result.password(), result.attempts(),
+                result.getTimeTakenSeconds(), attemptsPerSecond(result));
+    }
+
+    private static void printSummary() {
+        UnlockResult[] results = { pinBreakerResult, alphanumericHunterResult,
+                dictionaryAttackResult, finalBossResult };
+        int completed = 0;
+        int totalAttempts = 0;
+        long totalMillis = 0;
+
+        for (UnlockResult result : results) {
+            if (result != null) {
+                completed++;
+                totalAttempts += result.attempts();
+                totalMillis += result.timeTakenMillis();
+            }
+        }
+
+        printSection("RESUM");
+
+        if (completed == 0) {
+            showInfo("Encara no s'ha executat cap missió.");
+            return;
+        }
+
+        System.out.printf("  Missions completades: %d/%d%n", completed, results.length);
+        System.out.printf("  Intents totals:       %,d%n", totalAttempts);
+        System.out.printf("  Temps total:          %.3f s%n", totalMillis / 1000.0);
+        System.out.printf("  Velocitat mitjana:    %,.0f intents/s%n",
+                totalMillis > 0 ? totalAttempts / (totalMillis / 1000.0) : totalAttempts * 1000.0);
+    }
+
+    private static double attemptsPerSecond(UnlockResult result) {
+        return result.timeTakenMillis() > 0
+                ? result.getAttemptsPerSecond()
+                : result.attempts() * 1000.0;
+    }
+
+    private static UnlockResult runMission(String title, String path, Function<String, UnlockResult> search) {
         Console.clean();
         showHeader(title);
         showInfo("Fitxer: %s%nCercant la contrasenya...", path);
 
+        UnlockResult result = null;
         try {
-            UnlockResult result = search.apply(path);
+            result = search.apply(path);
             printResult(result);
         } catch (RuntimeException exception) {
             String message = exception.getMessage();
@@ -111,6 +203,7 @@ public final class Menus {
         }
 
         Menu.pause();
+        return result;
     }
 
     private static void printResult(UnlockResult result) {

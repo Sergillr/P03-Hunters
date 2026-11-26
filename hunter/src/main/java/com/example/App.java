@@ -3,8 +3,6 @@ package com.example;
 /**
  * Entry point for the PDF Hunters application.
  */
-import com.example.utils.input.Menu;
-
 public class App {
     /** Creates the command-line application. */
     public App() {
@@ -32,10 +30,7 @@ public class App {
                 case 2 -> Menus.runAlphanumericHunter();
                 case 3 -> Menus.runDictionaryAttack();
                 case 4 -> Menus.runFinalBoss();
-                case 5 -> {
-                    Menus.showInfo("Les estadístiques encara no estan disponibles.");
-                    Menu.pause();
-                }
+                case 5 -> Menus.runStatistics();
                 case Menus.MAIN_EXIT_OPTION -> exit = true;
                 default -> {
                     // Menu.getOption() només retorna opcions vàlides.
